@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fretboard">
+<meta name="theme-color" content="#1a1a2e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Fretboard Trainer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --surface2: #0f3460;
+    --accent: #e94560;
+    --accent2: #f5a623;
+    --text: #eaeaea;
+    --text-dim: #8a8a9a;
+    --green: #4caf82;
+    --red: #e94560;
+    --amber: #f5a623;
+    --purple: #9b72cf;
+    --border: rgba(255,255,255,0.08);
+    --radius: 12px;
+    --fret-w: 52px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* Header */
+  header {
+    padding: env(safe-area-inset-top, 12px) 16px 12px;
+    padding-top: max(env(safe-area-inset-top), 12px);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .app-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: var(--text);
+  }
+
+  .app-title span { color: var(--accent); }
+
+  .phase-badge {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--accent2);
+    opacity: 0.85;
+  }
+
+  /* Mode tabs */
+  .tabs {
+    display: flex;
+    gap: 0;
+    margin-top: 10px;
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 3px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 7px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.18s;
+    letter-spacing: 0.2px;
+  }
+
+  .tab.active {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  /* Scrollable content */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 12px 0;
+  }
+
+  /* Note picker row */
+  .note-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  .note-label {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .note-pills {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .note-pill {
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .note-pill.active {
+    background: var(--purple);
+    border-color: var(--purple);
+    color: #fff;
+  }
+
+  /* Fretboard container — horizontal scroll */
+  .fb-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 6px;
+    margin: 0 -12px;
+    padding: 0 12px 6px;
+  }
+
+  .fb-scroll::-webkit-scrollbar { display: none; }
+
+  /* Fret number header */
+  .fret-header {
+    display: flex;
+    margin-bottom: 4px;
+    min-width: calc(36px + 13 * var(--fret-w));
+  }
+
+  .fh-label {
+    width: 36px;
+    flex-shrink: 0;
+  }
+
+  .fh-num {
+    width: var(--fret-w);
+    flex-shrink: 0;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+  }
+
+  /* Dot row */
+  .dot-header {
+    display: flex;
+    margin-bottom: 6px;
+    min-width: calc(36px + 13 * var(--fret-w));
+  }
+
+  .dh-space { width: 36px; flex-shrink: 0; }
+
+  .dh-cell {
+    width: var(--fret-w);
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    height: 8px;
+  }
+
+  .inlay-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+  }
+
+  /* Fretboard grid */
+  .fretboard {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    min-width: calc(36px + 13 * var(--fret-w));
+  }
+
+  .str-row {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+
+  .str-row:last-child { border-bottom: none; }
+
+  /* The guitar string line */
+  .str-row::after {
+    content: '';
+    position: absolute;
+    left: 36px;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: rgba(255,255,255,0.12);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .str-name {
+    width: 36px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-dim);
+    background: var(--surface2);
+    border-right: 1px solid var(--border);
+    z-index: 1;
+  }
+
+  .fret-cell {
+    width: var(--fret-w);
+    flex-shrink: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    border-right: 1px solid var(--border);
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+    transition: background 0.12s;
+    -webkit-tap-highlight-color: transparent;
+    color: var(--text-dim);
+  }
+
+  .fret-cell:last-child { border-right: none; }
+
+  /* Open string (fret 0) shows note always */
+  .fret-cell.open { color: var(--text-dim); font-size: 10px; }
+
+  .fret-cell:active { background: rgba(255,255,255,0.06); }
+
+  /* States */
+  .fret-cell.lit-root {
+    background: rgba(155,114,207,0.25);
+    color: var(--purple);
+  }
+
+  .fret-cell.lit-note {
+    background: rgba(76,175,130,0.2);
+    color: var(--green);
+  }
+
+  .fret-cell.quiz-active {
+    background: rgba(245,166,35,0.22);
+    color: var(--amber);
+    animation: glow 1.1s ease-in-out infinite alternate;
+  }
+
+  .fret-cell.quiz-correct {
+    background: rgba(76,175,130,0.35) !important;
+    color: var(--green) !important;
+  }
+
+  .fret-cell.quiz-wrong {
+    background: rgba(233,69,96,0.3) !important;
+    color: var(--red) !important;
+  }
+
+  @keyframes glow {
+    from { background: rgba(245,166,35,0.15); }
+    to { background: rgba(245,166,35,0.3); }
+  }
+
+  /* Status bar */
+  .status-bar {
+    margin: 10px 0 8px;
+    min-height: 36px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .status-bar.ok { color: var(--green); border-color: rgba(76,175,130,0.3); }
+  .status-bar.err { color: var(--red); border-color: rgba(233,69,96,0.3); }
+
+  .status-icon { font-size: 15px; flex-shrink: 0; }
+
+  /* Score row */
+  .score-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .score-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+
+  .score-card .val {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.1;
+  }
+
+  .score-card .lbl {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+
+  /* Plan view */
+  .plan-section {
+    margin-bottom: 14px;
+  }
+
+  .plan-week {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .plan-week-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .week-num {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+
+  .week-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    flex: 1;
+  }
+
+  .week-chevron {
+    font-size: 12px;
+    color: var(--text-dim);
+    transition: transform 0.2s;
+  }
+
+  .week-chevron.open { transform: rotate(180deg); }
+
+  .plan-week-body {
+    display: none;
+    padding: 0 14px 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .plan-week-body.open { display: block; }
+
+  .plan-task {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .plan-task:last-child { border-bottom: none; }
+
+  .task-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .task-check.done {
+    background: var(--green);
+    border-color: var(--green);
+  }
+
+  .task-check.done::after {
+    content: '✓';
+    font-size: 11px;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .task-text {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.5;
+    flex: 1;
+  }
+
+  .task-text strong { color: var(--text); font-weight: 600; }
+
+  .task-mins {
+    font-size: 11px;
+    color: var(--accent2);
+    font-weight: 600;
+    white-space: nowrap;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Daily tip */
+  .tip-card {
+    background: linear-gradient(135deg, rgba(155,114,207,0.15), rgba(233,69,96,0.08));
+    border: 1px solid rgba(155,114,207,0.25);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+
+  .tip-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--purple);
+    margin-bottom: 5px;
+  }
+
+  .tip-text {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  /* Bottom nav spacer */
+  .nav-spacer {
+    height: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    flex-shrink: 0;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 12px;
+    margin: 4px 0 10px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .explore-hint {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    padding: 7px 10px;
+    background: var(--surface);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="header-row">
+      <div class="app-title">Fret<span>board</span></div>
+      <div class="phase-badge" id="phase-badge">Phase 1 · Explore</div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="setMode('explore')">Explore</button>
+      <button class="tab" onclick="setMode('highlight')">Find All</button>
+      <button class="tab" onclick="setMode('quiz')">Quiz</button>
+      <button class="tab" onclick="setMode('plan')">Plan</button>
+    </div>
+  </header>
+
+  <div class="content" id="content">
+    <!-- Explore mode -->
+    <div id="view-explore">
+      <div class="explore-hint">Tap any fret to see its note name. Use this to get familiar with the board.</div>
+      <div class="status-bar" id="status-explore">Tap a fret to identify it.</div>
+      <div id="fb-explore"></div>
+    </div>
+
+    <!-- Highlight mode -->
+    <div id="view-highlight" style="display:none">
+      <div class="note-row">
+        <span class="note-label">Show note:</span>
+        <div class="note-pills" id="note-pills"></div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> Root</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Same note</div>
+      </div>
+      <div id="fb-highlight"></div>
+    </div>
+
+    <!-- Quiz mode -->
+    <div id="view-quiz" style="display:none">
+      <div class="score-row">
+        <div class="score-card"><div class="val" id="sc-correct">0</div><div class="lbl">Correct</div></div>
+        <div class="score-card"><div class="val" id="sc-streak">0</div><div class="lbl">Streak</div></div>
+        <div class="score-card"><div class="val" id="sc-total">0</div><div class="lbl">Total</div></div>
+      </div>
+      <div class="status-bar" id="status-quiz">Loading quiz...</div>
+      <div id="fb-quiz"></div>
+    </div>
+
+    <!-- Plan mode -->
+    <div id="view-plan" style="display:none">
+      <div class="tip-card">
+        <div class="tip-label">Today's focus</div>
+        <div class="tip-text" id="daily-tip">Loading tip...</div>
+      </div>
+      <div id="plan-content"></div>
+    </div>
+
+    <div class="nav-spacer"></div>
+  </div>
+</div>
+
+<script>
+const NOTES = ['E','F','F#','G','G#','A','A#','B','C','C#','D','D#'];
+const NOTE_LABELS = ['E','F','F#/Gb','G','G#/Ab','A','A#/Bb','B','C','C#/Db','D','D#/Eb'];
+const OPEN = [4,9,2,7,11,4]; // e B G D A E (high to low)
+const STRING_NAMES = ['e','B','G','D','A','E'];
+const DOTS = {3:1, 5:1, 7:1, 9:1, 12:2};
+
+let currentMode = 'explore';
+let selectedNote = 0; // index into NOTES
+let quizTarget = null;
+let scCorrect = 0, scStreak = 0, scTotal = 0;
+
+const tips = [
+  "Start with the low E string. Know every note from fret 0–12 there first — it's the backbone of everything.",
+  "The note at fret 12 is always the same as the open string, one octave up. Use this to check yourself.",
+  "Frets 3, 5, 7, 9 have inlay dots — use them as landmarks. Fret 5 on the low E is A.",
+  "Every note repeats every 12 frets. If you know frets 1–11, you know the whole neck.",
+  "The A string (5th string) is your second anchor. Learn its notes after the low E.",
+  "Say the note name aloud each time you tap a fret. Verbal repetition wires memory faster.",
+  "In Find All mode, notice the diagonal patterns notes make across strings. These are your visual anchors.",
+  "Quiz yourself for just 5 minutes a day. Consistency beats long sessions.",
+  "B and E strings are special — they don't follow the same pattern as the others. Pay extra attention.",
+  "Once you know E and A strings cold, you can name any barre chord root instantly.",
+];
+
+const PLAN = [
+  {
+    phase: "Phase 1", weeks: "Weeks 1–2", title: "Landmarks & open strings",
+    tasks: [
+      { text: "<strong>Open strings:</strong> Say E A D G B E aloud 5× from low to high and high to low.", mins: "2 min" },
+      { text: "<strong>12th fret rule:</strong> Tap every open string then its 12th fret. Same note, different octave.", mins: "2 min" },
+      { text: "<strong>Dot frets:</strong> Play fret 5, 7, and 9 on the low E. Name each one (A, B, C#).", mins: "3 min" },
+      { text: "<strong>Explore mode:</strong> Tap 20 random frets and identify them before tapping.", mins: "5 min" },
+    ]
+  },
+  {
+    phase: "Phase 2", weeks: "Weeks 2–4", title: "The E and A strings cold",
+    tasks: [
+      { text: "<strong>Low E string:</strong> Starting at open E, name every note fret by fret up to 12. No peeking.", mins: "3 min" },
+      { text: "<strong>A string:</strong> Same drill on the 5th string. A A# B C C# D D# E F F# G G#.", mins: "3 min" },
+      { text: "<strong>Find All mode:</strong> Pick one note. Tap every occurrence across all strings.", mins: "4 min" },
+      { text: "<strong>Quiz mode:</strong> Do 20 rounds focused on strings E and A only.", mins: "5 min" },
+    ]
+  },
+  {
+    phase: "Phase 3", weeks: "Weeks 4–6", title: "Web the whole neck",
+    tasks: [
+      { text: "<strong>D and G strings:</strong> Add these two strings to your daily naming drill.", mins: "4 min" },
+      { text: "<strong>Octave shapes:</strong> Find a note on the low E, then find the same note two strings up, two frets over.", mins: "3 min" },
+      { text: "<strong>Quiz all strings:</strong> Run 30 quiz rounds across all 6 strings.", mins: "6 min" },
+      { text: "<strong>Streak goal:</strong> Aim for a streak of 10+ correct in a row.", mins: "ongoing" },
+    ]
+  },
+  {
+    phase: "Phase 4", weeks: "Weeks 6–10", title: "Apply to real music",
+    tasks: [
+      { text: "<strong>Name as you play:</strong> Pick a song you know. Spell every note aloud as you play it.", mins: "5 min" },
+      { text: "<strong>Chord roots:</strong> For any chord you play, name the root note and find it on the low E and A strings.", mins: "3 min" },
+      { text: "<strong>Scale mapping:</strong> Pick one scale. Find it in three different positions using Find All as a guide.", mins: "5 min" },
+      { text: "<strong>Speed quiz:</strong> Do 40 quiz rounds. Try to answer in under 2 seconds each.", mins: "5 min" },
+    ]
+  }
+];
+
+function noteAt(str, fret) {
+  return NOTES[(OPEN[str] + fret) % 12];
+}
+
+function noteIndex(str, fret) {
+  return (OPEN[str] + fret) % 12;
+}
+
+// Build fretboard HTML
+function buildFretboard(mode) {
+  const qt = quizTarget;
+
+  let html = '<div class="fb-scroll"><div class="fret-header"><div class="fh-label"></div>';
+  for (let f = 0; f <= 12; f++) html += `<div class="fh-num">${f}</div>`;
+  html += '</div><div class="dot-header"><div class="dh-space"></div>';
+  for (let f = 0; f <= 12; f++) {
+    html += '<div class="dh-cell">';
+    if (DOTS[f] === 2) html += '<div class="inlay-dot"></div><div class="inlay-dot"></div>';
+    else if (DOTS[f] === 1) html += '<div class="inlay-dot"></div>';
+    html += '</div>';
+  }
+  html += '</div><div class="fretboard">';
+
+  for (let s = 0; s < 6; s++) {
+    html += `<div class="str-row"><div class="str-name">${STRING_NAMES[s]}</div>`;
+    for (let f = 0; f <= 12; f++) {
+      const ni = noteIndex(s, f);
+      const n = NOTES[ni];
+      let cls = 'fret-cell';
+      let label = '';
+
+      if (f === 0) { cls += ' open'; label = n; }
+
+      if (mode === 'highlight') {
+        if (ni === selectedNote) {
+          cls += ' lit-root';
+          label = n;
+        } else {
+          // enharmonic equivalent or same
+        }
+        // For "Find All", show the note name on all instances
+        if (ni === selectedNote && f !== 0) label = n;
+        if (ni !== selectedNote && f !== 0) label = '';
+      }
+
+      if (mode === 'quiz' && qt) {
+        if (s === qt.str && f === qt.fret) cls += ' quiz-active';
+      }
+
+      const dataAttr = `data-s="${s}" data-f="${f}"`;
+      html += `<div class="${cls}" ${dataAttr} onclick="onFretClick(${s},${f})">${label}</div>`;
+    }
+    html += '</div>';
+  }
+  html += '</div></div>';
+  return html;
+}
+
+function renderExplore() {
+  document.getElementById('fb-explore').innerHTML = buildFretboard('explore');
+}
+
+function renderHighlight() {
+  document.getElementById('fb-highlight').innerHTML = buildFretboard('highlight');
+  // Update pills
+  document.querySelectorAll('.note-pill').forEach((p, i) => {
+    p.classList.toggle('active', i === selectedNote);
+  });
+}
+
+function renderQuiz() {
+  document.getElementById('fb-quiz').innerHTML = buildFretboard('quiz');
+  if (quizTarget) {
+    document.getElementById('status-quiz').className = 'status-bar';
+    document.getElementById('status-quiz').innerHTML =
+      `<span class="status-icon">🎯</span> Find <strong style="color:var(--amber)">${NOTES[quizTarget.noteIdx]}</strong> on the <strong>${STRING_NAMES[quizTarget.str]}</strong> string`;
+  }
+}
+
+function onFretClick(s, f) {
+  const n = noteAt(s, f);
+  if (currentMode === 'explore') {
+    const bar = document.getElementById('status-explore');
+    bar.className = 'status-bar';
+    bar.innerHTML = `<span class="status-icon">🎸</span> String <strong>${STRING_NAMES[s]}</strong>, fret <strong>${f}</strong> = <strong style="color:var(--accent2)">${n}</strong>`;
+  } else if (currentMode === 'quiz') {
+    handleQuiz(s, f);
+  }
+}
+
+function handleQuiz(s, f) {
+  if (!quizTarget) return;
+  const ni = noteIndex(s, f);
+  scTotal++;
+  document.getElementById('sc-total').textContent = scTotal;
+
+  const cell = document.querySelector(`[data-s="${s}"][data-f="${f}"]`);
+  const targetCell = document.querySelector(`[data-s="${quizTarget.str}"][data-f="${quizTarget.fret}"]`);
+
+  const correct = ni === quizTarget.noteIdx;
+
+  if (correct) {
+    scCorrect++;
+    scStreak++;
+    document.getElementById('sc-correct').textContent = scCorrect;
+    document.getElementById('sc-streak').textContent = scStreak;
+    if (cell) { cell.classList.remove('quiz-active'); cell.classList.add('quiz-correct'); cell.textContent = n_str(ni); }
+    const bar = document.getElementById('status-quiz');
+    bar.className = 'status-bar ok';
+    bar.innerHTML = `<span class="status-icon">✓</span> Correct! That's <strong>${n_str(ni)}</strong> — string ${STRING_NAMES[s]}, fret ${f}.`;
+    saveScores();
+    setTimeout(() => nextQuiz(), 850);
+  } else {
+    scStreak = 0;
+    document.getElementById('sc-streak').textContent = 0;
+    if (cell) { cell.classList.add('quiz-wrong'); cell.textContent = n_str(ni); }
+    const bar = document.getElementById('status-quiz');
+    bar.className = 'status-bar err';
+    bar.innerHTML = `<span class="status-icon">✗</span> That's ${n_str(ni)}. Find <strong>${NOTES[quizTarget.noteIdx]}</strong> on the <strong>${STRING_NAMES[quizTarget.str]}</strong> string.`;
+    saveScores();
+    setTimeout(() => {
+      if (cell) { cell.classList.remove('quiz-wrong'); cell.textContent = ''; }
+    }, 700);
+  }
+}
+
+function n_str(ni) { return NOTES[ni]; }
+
+function nextQuiz() {
+  const str = Math.floor(Math.random() * 6);
+  const fret = Math.floor(Math.random() * 13);
+  quizTarget = { str, fret, noteIdx: noteIndex(str, fret) };
+  renderQuiz();
+}
+
+function setMode(m) {
+  currentMode = m;
+  ['explore','highlight','quiz','plan'].forEach(v => {
+    document.getElementById('view-' + v).style.display = v === m ? 'block' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['explore','highlight','quiz','plan'][i] === m);
+  });
+  const labels = { explore: 'Phase 1 · Explore', highlight: 'Phase 2 · Find All', quiz: 'Phase 3 · Quiz', plan: 'Your Plan' };
+  document.getElementById('phase-badge').textContent = labels[m];
+
+  if (m === 'highlight') renderHighlight();
+  if (m === 'quiz') { if (!quizTarget) nextQuiz(); else renderQuiz(); }
+  if (m === 'plan') renderPlan();
+}
+
+function buildNotePills() {
+  const container = document.getElementById('note-pills');
+  container.innerHTML = NOTE_LABELS.map((n, i) =>
+    `<button class="note-pill${i === 0 ? ' active' : ''}" onclick="selectNote(${i})">${n}</button>`
+  ).join('');
+}
+
+function selectNote(i) {
+  selectedNote = i;
+  renderHighlight();
+}
+
+function renderPlan() {
+  const tip = tips[new Date().getDate() % tips.length];
+  document.getElementById('daily-tip').textContent = tip;
+
+  const saved = JSON.parse(localStorage.getItem('tasks') || '{}');
+
+  let html = '';
+  PLAN.forEach((phase, pi) => {
+    html += `<div class="plan-week">
+      <div class="plan-week-header" onclick="togglePhase(${pi})">
+        <span class="week-num">${phase.phase} · ${phase.weeks}</span>
+        <span class="week-title">${phase.title}</span>
+        <span class="week-chevron" id="chev-${pi}">▼</span>
+      </div>
+      <div class="plan-week-body${pi === 0 ? ' open' : ''}" id="phase-${pi}">`;
+    phase.tasks.forEach((t, ti) => {
+      const key = `${pi}-${ti}`;
+      const done = saved[key];
+      html += `<div class="plan-task">
+        <div class="task-check${done ? ' done' : ''}" onclick="toggleTask('${key}', this)"></div>
+        <div class="task-text">${t.text}</div>
+        <div class="task-mins">${t.mins}</div>
+      </div>`;
+    });
+    html += `</div></div>`;
+  });
+  document.getElementById('plan-content').innerHTML = html;
+}
+
+function togglePhase(pi) {
+  const body = document.getElementById('phase-' + pi);
+  const chev = document.getElementById('chev-' + pi);
+  body.classList.toggle('open');
+  chev.classList.toggle('open');
+}
+
+function toggleTask(key, el) {
+  const saved = JSON.parse(localStorage.getItem('tasks') || '{}');
+  saved[key] = !saved[key];
+  localStorage.setItem('tasks', JSON.stringify(saved));
+  el.classList.toggle('done', saved[key]);
+}
+
+function saveScores() {
+  localStorage.setItem('scores', JSON.stringify({ scCorrect, scStreak, scTotal }));
+}
+
+function loadScores() {
+  const s = JSON.parse(localStorage.getItem('scores') || '{}');
+  scCorrect = s.scCorrect || 0;
+  scStreak = s.scStreak || 0;
+  scTotal = s.scTotal || 0;
+  document.getElementById('sc-correct').textContent = scCorrect;
+  document.getElementById('sc-streak').textContent = scStreak;
+  document.getElementById('sc-total').textContent = scTotal;
+}
+
+// Init
+buildNotePills();
+renderExplore();
+loadScores();
+</script>
+<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
